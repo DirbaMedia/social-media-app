@@ -87,7 +87,7 @@ function Customers() {
                   <th>Name</th>
                   <th>Instagram</th>
                   <th>Posts/Monat</th>
-                  <th>Posting-Zeitplan</th>
+                  <th>Story-Zeitplan</th>
                   <th>Aktionen</th>
                 </tr>
               </thead>

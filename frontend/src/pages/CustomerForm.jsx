@@ -234,9 +234,10 @@ function CustomerForm() {
 
           {/* Posting-Zeitplan pro Tag */}
           <div className="form-group">
-            <label><Clock size={16} style={{ verticalAlign: 'middle', marginRight: '6px' }} />Posting-Zeitplan</label>
+            <label><Clock size={16} style={{ verticalAlign: 'middle', marginRight: '6px' }} />Story-Zeitplan</label>
             <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: '12px' }}>
               Klicke auf einen Tag um ihn zu aktivieren/deaktivieren. Stelle die Uhrzeit individuell pro Tag ein.
+              <br />Beiträge werden automatisch gleichmäßig über den Monat verteilt.
             </p>
             <div className="schedule-grid">
               {WEEKDAYS.map(weekday => {
