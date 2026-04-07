@@ -52,8 +52,9 @@ if (env.nodeEnv === 'production') {
 // Globaler Fehler-Handler
 app.use(errorHandler);
 
-// Server starten
-app.listen(env.port, () => {
+// Server starten – 0.0.0.0 ist wichtig für Railway/Docker
+const HOST = '0.0.0.0';
+app.listen(env.port, HOST, () => {
   console.log(`
   ╔════════════════════════════════════════════╗
   ║  Social-Media-App gestartet                ║
