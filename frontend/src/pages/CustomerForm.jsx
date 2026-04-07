@@ -1,22 +1,30 @@
 /**
  * Kundenformular
- * Anlegen und Bearbeiten von Kunden
+ * Anlegen und Bearbeiten von Kunden mit individuellem Posting-Zeitplan
  */
 
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Save, ArrowLeft } from 'lucide-react';
+import { Save, ArrowLeft, Clock } from 'lucide-react';
 import { createCustomer, getCustomer, updateCustomer } from '../services/api';
 
+// Wochentage auf Deutsch
 const WEEKDAYS = [
-  { value: 0, label: 'So' },
-  { value: 1, label: 'Mo' },
-  { value: 2, label: 'Di' },
-  { value: 3, label: 'Mi' },
-  { value: 4, label: 'Do' },
-  { value: 5, label: 'Fr' },
-  { value: 6, label: 'Sa' },
+  { value: 0, label: 'Sonntag', short: 'So' },
+  { value: 1, label: 'Montag', short: 'Mo' },
+  { value: 2, label: 'Dienstag', short: 'Di' },
+  { value: 3, label: 'Mittwoch', short: 'Mi' },
+  { value: 4, label: 'Donnerstag', short: 'Do' },
+  { value: 5, label: 'Freitag', short: 'Fr' },
+  { value: 6, label: 'Samstag', short: 'Sa' },
 ];
+
+// Standard-Zeitplan: Mo, Mi, Fr aktiv um 10:00
+const DEFAULT_SCHEDULE = WEEKDAYS.map(d => ({
+  day: d.value,
+  active: [1, 3, 5].includes(d.value),
+  time: '10:00',
+}));
 
 const INITIAL_FORM = {
   name: '',
@@ -25,8 +33,7 @@ const INITIAL_FORM = {
   facebook_page_id: '',
   meta_access_token: '',
   posts_per_month: 10,
-  story_time: '10:00',
-  story_weekdays: [1, 3, 5],
+  posting_schedule: DEFAULT_SCHEDULE,
 };
 
 function CustomerForm() {
@@ -52,8 +59,7 @@ function CustomerForm() {
             facebook_page_id: data.facebook_page_id || '',
             meta_access_token: data.meta_access_token || '',
             posts_per_month: data.posts_per_month || 10,
-            story_time: data.story_time?.slice(0, 5) || '10:00',
-            story_weekdays: data.story_weekdays || [1, 3, 5],
+            posting_schedule: data.posting_schedule || DEFAULT_SCHEDULE,
           });
         })
         .catch(() => alert('Kunde nicht gefunden'))
@@ -68,13 +74,23 @@ function CustomerForm() {
     setErrors(prev => ({ ...prev, [name]: null }));
   }
 
-  // Wochentag umschalten
-  function toggleWeekday(day) {
+  // Tag ein-/ausschalten (Toggle)
+  function toggleDay(dayIndex) {
     setForm(prev => ({
       ...prev,
-      story_weekdays: prev.story_weekdays.includes(day)
-        ? prev.story_weekdays.filter(d => d !== day)
-        : [...prev.story_weekdays, day].sort(),
+      posting_schedule: prev.posting_schedule.map(entry =>
+        entry.day === dayIndex ? { ...entry, active: !entry.active } : entry
+      ),
+    }));
+  }
+
+  // Uhrzeit für einen Tag ändern
+  function setDayTime(dayIndex, time) {
+    setForm(prev => ({
+      ...prev,
+      posting_schedule: prev.posting_schedule.map(entry =>
+        entry.day === dayIndex ? { ...entry, time } : entry
+      ),
     }));
   }
 
@@ -104,7 +120,10 @@ function CustomerForm() {
       if (isEdit) {
         await updateCustomer(id, data);
       } else {
-        await createCustomer(data);
+        const result = await createCustomer(data);
+        if (result.warning) {
+          alert('Hinweis: ' + result.warning);
+        }
       }
       navigate('/kunden');
     } catch (error) {
@@ -199,45 +218,67 @@ function CustomerForm() {
           </div>
 
           {/* Posting-Einstellungen */}
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="posts_per_month">Posts pro Monat</label>
-              <input
-                id="posts_per_month"
-                name="posts_per_month"
-                type="number"
-                min="1"
-                max="100"
-                value={form.posts_per_month}
-                onChange={handleChange}
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="story_time">Story-Uhrzeit</label>
-              <input
-                id="story_time"
-                name="story_time"
-                type="time"
-                value={form.story_time}
-                onChange={handleChange}
-              />
-            </div>
+          <div className="form-group">
+            <label htmlFor="posts_per_month">Posts pro Monat</label>
+            <input
+              id="posts_per_month"
+              name="posts_per_month"
+              type="number"
+              min="1"
+              max="100"
+              value={form.posts_per_month}
+              onChange={handleChange}
+              style={{ maxWidth: '200px' }}
+            />
           </div>
 
-          {/* Wochentag-Auswahl */}
+          {/* Posting-Zeitplan pro Tag */}
           <div className="form-group">
-            <label>Story-Wochentage</label>
-            <div className="weekday-picker">
-              {WEEKDAYS.map(day => (
-                <label key={day.value}>
-                  <input
-                    type="checkbox"
-                    checked={form.story_weekdays.includes(day.value)}
-                    onChange={() => toggleWeekday(day.value)}
-                  />
-                  {day.label}
-                </label>
-              ))}
+            <label><Clock size={16} style={{ verticalAlign: 'middle', marginRight: '6px' }} />Posting-Zeitplan</label>
+            <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: '12px' }}>
+              Klicke auf einen Tag um ihn zu aktivieren/deaktivieren. Stelle die Uhrzeit individuell pro Tag ein.
+            </p>
+            <div className="schedule-grid">
+              {WEEKDAYS.map(weekday => {
+                const entry = form.posting_schedule.find(s => s.day === weekday.value) || { active: false, time: '10:00' };
+                return (
+                  <div
+                    key={weekday.value}
+                    className={`schedule-row ${entry.active ? 'schedule-row--active' : ''}`}
+                  >
+                    {/* Tag-Toggle */}
+                    <button
+                      type="button"
+                      className={`schedule-day-toggle ${entry.active ? 'schedule-day-toggle--active' : ''}`}
+                      onClick={() => toggleDay(weekday.value)}
+                    >
+                      <span className="schedule-day-short">{weekday.short}</span>
+                      <span className="schedule-day-full">{weekday.label}</span>
+                    </button>
+
+                    {/* Uhrzeit-Picker (nur wenn aktiv) */}
+                    {entry.active ? (
+                      <div className="schedule-time">
+                        <input
+                          type="time"
+                          value={entry.time}
+                          onChange={e => setDayTime(weekday.value, e.target.value)}
+                          className="schedule-time-input"
+                        />
+                      </div>
+                    ) : (
+                      <div className="schedule-time schedule-time--disabled">
+                        <span>—</span>
+                      </div>
+                    )}
+
+                    {/* Status-Indikator */}
+                    <div className={`schedule-status ${entry.active ? 'schedule-status--active' : ''}`}>
+                      {entry.active ? 'Aktiv' : 'Aus'}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

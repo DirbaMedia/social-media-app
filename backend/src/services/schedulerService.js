@@ -136,6 +136,7 @@ async function processScheduledPosts() {
 
 /**
  * Prüft und postet fällige Stories
+ * Nutzt posting_schedule JSONB für individuelle Tageszeiten
  */
 async function processStories() {
   try {
@@ -144,17 +145,19 @@ async function processStories() {
     const currentMinute = now.getMinutes();
     const currentDay = now.getDay(); // 0=So, 1=Mo, ..., 6=Sa
 
-    // Aktive Stories laden deren Uhrzeit jetzt ist
-    const { rows: customers } = await db.query(
-      `SELECT c.*, c.story_time, c.story_weekdays
-       FROM customers c
-       WHERE c.story_weekdays @> ARRAY[$1]::integer[]`,
-      [currentDay]
-    );
+    // Alle Kunden mit Posting-Zeitplan laden
+    const { rows: customers } = await db.query('SELECT * FROM customers');
 
     for (const customer of customers) {
-      // Story-Uhrzeit prüfen
-      const [storyHour, storyMinute] = customer.story_time.split(':').map(Number);
+      // Zeitplan für heute aus posting_schedule lesen
+      const schedule = customer.posting_schedule || [];
+      const todayEntry = schedule.find(s => s.day === currentDay);
+
+      // Prüfen ob heute aktiv ist
+      if (!todayEntry || !todayEntry.active) continue;
+
+      // Uhrzeit prüfen (mit 5 Minuten Toleranz)
+      const [storyHour, storyMinute] = todayEntry.time.split(':').map(Number);
       if (storyHour !== currentHour || Math.abs(storyMinute - currentMinute) > 5) {
         continue;
       }

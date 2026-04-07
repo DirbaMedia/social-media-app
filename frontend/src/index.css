@@ -361,32 +361,108 @@ tr:hover {
   color: var(--color-text-secondary);
 }
 
-/* Weekday-Picker */
-.weekday-picker {
+/* Posting-Zeitplan Grid */
+.schedule-grid {
   display: flex;
-  gap: 8px;
-}
-
-.weekday-picker label {
-  display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 4px;
-  padding: 6px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.schedule-row {
+  display: grid;
+  grid-template-columns: 1fr 140px 70px;
+  align-items: center;
+  padding: 10px 16px;
+  background: var(--color-bg);
+  transition: all 0.15s;
+}
+
+.schedule-row--active {
+  background: var(--color-surface);
+}
+
+.schedule-day-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
   cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  padding: 4px 0;
+  font-family: inherit;
+  transition: color 0.15s;
+}
+
+.schedule-row--active .schedule-day-toggle {
+  color: var(--color-text);
+}
+
+.schedule-day-short {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-border);
+  color: var(--color-text-secondary);
+  font-weight: 600;
   font-size: 13px;
   transition: all 0.15s;
 }
 
-.weekday-picker label:has(input:checked) {
+.schedule-row--active .schedule-day-short {
   background: var(--color-primary);
   color: white;
-  border-color: var(--color-primary);
 }
 
-.weekday-picker input {
-  display: none;
+.schedule-day-full {
+  font-size: 14px;
+}
+
+.schedule-time {
+  display: flex;
+  align-items: center;
+}
+
+.schedule-time--disabled {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  padding-left: 12px;
+}
+
+.schedule-time-input {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-family: inherit;
+  width: 120px;
+  background: var(--color-surface);
+  transition: border-color 0.15s;
+}
+
+.schedule-time-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+}
+
+.schedule-status {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  text-align: right;
+}
+
+.schedule-status--active {
+  color: var(--color-success);
 }
 
 /* Toast-Benachrichtigungen */

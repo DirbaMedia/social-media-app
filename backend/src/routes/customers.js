@@ -10,16 +10,26 @@ const dropboxService = require('../services/dropboxService');
 
 const router = express.Router();
 
+// Standard-Zeitplan: Mo, Mi, Fr aktiv um 10:00
+const DEFAULT_SCHEDULE = [
+  { day: 0, active: false, time: '10:00' },
+  { day: 1, active: true, time: '10:00' },
+  { day: 2, active: false, time: '10:00' },
+  { day: 3, active: true, time: '10:00' },
+  { day: 4, active: false, time: '10:00' },
+  { day: 5, active: true, time: '10:00' },
+  { day: 6, active: false, time: '10:00' },
+];
+
 // Validierungsregeln für Kundendaten
 const customerValidation = [
   body('name').trim().notEmpty().withMessage('Kundenname ist erforderlich'),
-  body('website_url').optional().isURL().withMessage('Ungültige URL'),
+  body('website_url').optional({ values: 'falsy' }).isURL().withMessage('Ungültige URL'),
   body('instagram_handle').optional().trim(),
   body('facebook_page_id').optional().trim(),
   body('meta_access_token').optional().trim(),
   body('posts_per_month').optional().isInt({ min: 1, max: 100 }).withMessage('Ungültige Posting-Frequenz'),
-  body('story_time').optional().matches(/^\d{2}:\d{2}$/).withMessage('Ungültiges Zeitformat (HH:MM)'),
-  body('story_weekdays').optional().isArray().withMessage('Wochentage müssen ein Array sein'),
+  body('posting_schedule').optional().isArray({ min: 7, max: 7 }).withMessage('Zeitplan muss 7 Tage enthalten'),
 ];
 
 /**
@@ -67,28 +77,40 @@ router.post('/', customerValidation, async (req, res) => {
 
   const {
     name, website_url, instagram_handle, facebook_page_id,
-    meta_access_token, posts_per_month, story_time, story_weekdays,
+    meta_access_token, posts_per_month, posting_schedule,
   } = req.body;
 
+  // Dropbox-Ordner erstellen (Fehler verhindert nicht das Anlegen des Kunden)
+  let dropboxFolder = `/Kunden/${name}`;
+  let dropboxWarning = null;
   try {
-    // Dropbox-Ordner automatisch erstellen
-    const dropboxFolder = await dropboxService.createCustomerFolder(name);
+    dropboxFolder = await dropboxService.createCustomerFolder(name);
+  } catch (error) {
+    console.error('⚠️ Dropbox-Ordner konnte nicht erstellt werden:', error.message);
+    dropboxWarning = `Dropbox-Ordner konnte nicht erstellt werden: ${error.message}`;
+  }
+
+  try {
+    const schedule = posting_schedule || DEFAULT_SCHEDULE;
 
     const { rows } = await db.query(
       `INSERT INTO customers
         (name, website_url, instagram_handle, facebook_page_id, meta_access_token,
-         dropbox_folder, posts_per_month, story_time, story_weekdays)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         dropbox_folder, posts_per_month, posting_schedule)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
       [
         name, website_url || null, instagram_handle || null,
         facebook_page_id || null, meta_access_token || null,
-        dropboxFolder, posts_per_month || 10, story_time || '10:00',
-        story_weekdays || [1, 3, 5],
+        dropboxFolder, posts_per_month || 10, JSON.stringify(schedule),
       ]
     );
 
-    res.status(201).json(rows[0]);
+    const response = rows[0];
+    if (dropboxWarning) {
+      response.warning = dropboxWarning;
+    }
+    res.status(201).json(response);
   } catch (error) {
     console.error('Fehler beim Anlegen des Kunden:', error);
     res.status(500).json({ error: 'Kunde konnte nicht angelegt werden' });
@@ -107,7 +129,7 @@ router.put('/:id', [param('id').isInt(), ...customerValidation], async (req, res
 
   const {
     name, website_url, instagram_handle, facebook_page_id,
-    meta_access_token, posts_per_month, story_time, story_weekdays,
+    meta_access_token, posts_per_month, posting_schedule,
   } = req.body;
 
   try {
@@ -115,12 +137,13 @@ router.put('/:id', [param('id').isInt(), ...customerValidation], async (req, res
       `UPDATE customers SET
         name = $1, website_url = $2, instagram_handle = $3,
         facebook_page_id = $4, meta_access_token = $5,
-        posts_per_month = $6, story_time = $7, story_weekdays = $8
-       WHERE id = $9
+        posts_per_month = $6, posting_schedule = $7
+       WHERE id = $8
        RETURNING *`,
       [
         name, website_url, instagram_handle, facebook_page_id,
-        meta_access_token, posts_per_month, story_time, story_weekdays,
+        meta_access_token, posts_per_month,
+        JSON.stringify(posting_schedule || DEFAULT_SCHEDULE),
         req.params.id,
       ]
     );

@@ -50,11 +50,13 @@ function Customers() {
     }
   }
 
-  // Wochentage als Text darstellen
-  function formatWeekdays(days) {
-    if (!days || days.length === 0) return '–';
+  // Posting-Zeitplan als Text darstellen
+  function formatSchedule(schedule) {
+    if (!schedule || schedule.length === 0) return '–';
     const names = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-    return days.map(d => names[d]).join(', ');
+    const activeDays = schedule.filter(s => s.active);
+    if (activeDays.length === 0) return '–';
+    return activeDays.map(s => `${names[s.day]} ${s.time}`).join(', ');
   }
 
   if (loading) {
@@ -85,8 +87,7 @@ function Customers() {
                   <th>Name</th>
                   <th>Instagram</th>
                   <th>Posts/Monat</th>
-                  <th>Story-Tage</th>
-                  <th>Story-Uhrzeit</th>
+                  <th>Posting-Zeitplan</th>
                   <th>Aktionen</th>
                 </tr>
               </thead>
@@ -98,8 +99,7 @@ function Customers() {
                       {customer.instagram_handle ? `@${customer.instagram_handle}` : '–'}
                     </td>
                     <td>{customer.posts_per_month}</td>
-                    <td style={{ fontSize: '13px' }}>{formatWeekdays(customer.story_weekdays)}</td>
-                    <td>{customer.story_time?.slice(0, 5) || '–'}</td>
+                    <td style={{ fontSize: '13px' }}>{formatSchedule(customer.posting_schedule)}</td>
                     <td>
                       <div style={{ display: 'flex', gap: '6px' }}>
                         <button
