@@ -42,11 +42,26 @@ app.get('/api/health', (req, res) => {
 
 // Im Produktionsmodus das Frontend aus dem Build-Ordner ausliefern
 if (env.nodeEnv === 'production') {
+  const fs = require('fs');
   const frontendPath = path.join(__dirname, '../../frontend/dist');
-  app.use(express.static(frontendPath));
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(frontendPath, 'index.html'));
-  });
+  const indexHtml = path.join(frontendPath, 'index.html');
+
+  if (fs.existsSync(frontendPath)) {
+    app.use(express.static(frontendPath));
+    // Catch-all nur für Nicht-API-Routes (SPA-Routing)
+    app.get(/^(?!\/api).*/, (req, res) => {
+      if (fs.existsSync(indexHtml)) {
+        res.sendFile(indexHtml);
+      } else {
+        res.status(404).json({ error: 'Frontend nicht gefunden' });
+      }
+    });
+  } else {
+    console.warn('⚠️  Frontend-Build nicht gefunden unter:', frontendPath);
+    app.get('/', (req, res) => {
+      res.json({ status: 'Backend läuft', info: 'Frontend-Build nicht gefunden. Bitte npm run build ausführen.' });
+    });
+  }
 }
 
 // Globaler Fehler-Handler
